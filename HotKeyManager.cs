@@ -105,7 +105,7 @@ namespace tempCPU
 
             foreach (var hw in _computer.Hardware)
             {
-                if (!Array.Exists(types, t => t ==~ hw.HardwareType))
+                if (!Array.Exists(types, t => t == hw.HardwareType))
                     continue;
 
                 hw.Update();
@@ -126,6 +126,7 @@ namespace tempCPU
 
             return result;
         }
+
 
 
         public void Dispose()

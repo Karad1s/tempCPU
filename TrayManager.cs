@@ -34,17 +34,14 @@ namespace tempCPU
                 Text = "CPU Temp"
             };
 
-            var menu = new Forms.ContextMenuStrip();
-
-            _showTempMenuItem = new Forms.ToolStripMenuItem($"Показать температуру ({_hotKeyManager.GetHotKeyName()})");
-            _showTempMenuItem.Click += (s, e) => ShowCpuAndGpuTemperature();
-
-            menu.Items.Add(_showTempMenuItem);
-            menu.Items.Add("Настроить клавишу", null, (_, __) => _hotKeyManager.OpenHotKeyConfig());
-            menu.Items.Add("Выход", null, (_, __) => System.Windows.Application.Current.Shutdown());
-
-            _trayIcon.ContextMenuStrip = menu;
-            _trayIcon.MouseClick += TrayIcon_MouseClick;
+            _trayIcon.MouseClick += (s, e) =>
+            {
+                if (e.Button == Forms.MouseButtons.Left)
+                {
+                    var window = new CustomTrayMenuWindow();
+                    window.ShowNearTray();
+                }
+            };
         }
 
         public void UpdateShowTemperatureItemText()

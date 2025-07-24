@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using Microsoft.Win32;
+using System.Runtime.InteropServices;
+using System.Windows;
 
 namespace tempCPU
 {
@@ -56,4 +58,55 @@ namespace tempCPU
             return SystemIcons.Information;
         }
     }
+    public static class TaskbarHelper
+{
+    [DllImport("shell32.dll")]
+    private static extern IntPtr SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
+
+    private const int ABM_GETTASKBARPOS = 5;
+
+    private enum ABE : int
+    {
+        Left = 0,
+        Top = 1,
+        Right = 2,
+        Bottom = 3
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct APPBARDATA
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public uint uCallbackMessage;
+        public ABE uEdge;
+        public RECT rc;
+        public int lParam;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int left, top, right, bottom;
+    }
+
+    public static Rect GetTaskbarPosition()
+    {
+        APPBARDATA data = new APPBARDATA();
+        data.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+
+        SHAppBarMessage(ABM_GETTASKBARPOS, ref data);
+
+        var rect = data.rc;
+        return new Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    }
+
+    public static string GetTaskbarEdge()
+    {
+        APPBARDATA data = new APPBARDATA();
+        data.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+        SHAppBarMessage(ABM_GETTASKBARPOS, ref data);
+        return data.uEdge.ToString();
+    }
+}
 }
