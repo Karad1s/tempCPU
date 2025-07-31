@@ -1,8 +1,9 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Threading.Tasks;
-using Forms = System.Windows.Forms;
+using System.Windows.Forms;
 using LibreHardwareMonitor.Hardware;
 
 namespace tempCPU
@@ -15,17 +16,25 @@ namespace tempCPU
 
         private uint _hotKey;
         private bool _hotKeyRegistered = false;
-        private bool _isPressed = false;
 
         private HwndSource _source = null!;
         private readonly Computer _computer;
+
+        private ISensor? _cpuSensor;
+        private ISensor? _gpuSensor;
+
+        private DateTime _lastPressTime = DateTime.MinValue;
 
         public event Action? HotKeyPressed;
         public event Action? HotKeyChanged;
 
         public HotKeyManager()
         {
-            _computer = new Computer { IsCpuEnabled = true, IsGpuEnabled = true };
+            _computer = new Computer
+            {
+                IsCpuEnabled = true,
+                IsGpuEnabled = true
+            };
             _computer.Open();
         }
 
@@ -33,7 +42,7 @@ namespace tempCPU
         {
             _hotKey = Utils.LoadHotKeyFromRegistry();
 
-            HwndSourceParameters param = new("HotKeyCaptureWindow")
+            var param = new HwndSourceParameters("HotKeyCaptureWindow")
             {
                 Width = 0,
                 Height = 0,
@@ -46,6 +55,7 @@ namespace tempCPU
             _source.AddHook(HwndHook);
 
             RegisterHotKey(_hotKey);
+            FindSensors(); // 🔍 Кэшируем сенсоры при старте
         }
 
         private void RegisterHotKey(uint vk)
@@ -63,18 +73,19 @@ namespace tempCPU
         private IntPtr HwndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             const int WM_HOTKEY = 0x0312;
+
             if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
             {
-                if (_isPressed) return IntPtr.Zero;
+                if ((DateTime.Now - _lastPressTime).TotalMilliseconds < 300)
+                    return IntPtr.Zero;
 
-                _isPressed = true;
+                _lastPressTime = DateTime.Now;
+
                 Logger.Info("HotKey нажат");
-
                 HotKeyPressed?.Invoke();
-
-                _ = Task.Delay(200).ContinueWith(_ => _isPressed = false);
                 handled = true;
             }
+
             return IntPtr.Zero;
         }
 
@@ -91,43 +102,44 @@ namespace tempCPU
             HotKeyChanged?.Invoke();
         }
 
-        public string GetHotKeyName() => ((Forms.Keys)_hotKey).ToString();
+        public string GetHotKeyName() =>
+            ((Keys)_hotKey).ToString();
 
-        public float GetCpuTemperature() =>
-            GetMaxTemperature(HardwareType.Cpu);
-
-        public float GetGpuTemperature() =>
-            GetMaxTemperature(HardwareType.GpuNvidia, HardwareType.GpuAmd);
-
-        private float GetMaxTemperature(params HardwareType[] types)
+        public float GetCpuTemperature()
         {
-            float result = 0f;
+            _cpuSensor?.Hardware.Update();
+            return _cpuSensor?.Value ?? 0f;
+        }
 
+        public float GetGpuTemperature()
+        {
+            _gpuSensor?.Hardware.Update();
+            return _gpuSensor?.Value ?? 0f;
+        }
+
+        private void FindSensors()
+        {
             foreach (var hw in _computer.Hardware)
             {
-                if (!Array.Exists(types, t => t == hw.HardwareType))
-                    continue;
-
                 hw.Update();
 
-                foreach (var sensor in hw.Sensors)
+                if (hw.HardwareType == HardwareType.Cpu)
                 {
-                    if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
-                    {
-                        // Ищем только GPU Core
-                        if (sensor.Name.ToLower().Contains("core"))
-                        {
-                            result = sensor.Value.Value;
-                            return result; // Сразу возвращаем
-                        }
-                    }
+                    _cpuSensor = hw.Sensors
+                        .FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
+                                             s.Name.ToLower().Contains("package")); // Можно заменить на "core" или "cpu"
+                }
+
+                if (hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuAmd)
+                {
+                    _gpuSensor = hw.Sensors
+                        .FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
+                                             s.Name.ToLower().Contains("core")); // Или "gpu"
                 }
             }
 
-            return result;
+            Logger.Info($"CPU Sensor: {_cpuSensor?.Name}, GPU Sensor: {_gpuSensor?.Name}");
         }
-
-
 
         public void Dispose()
         {

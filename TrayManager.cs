@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using Forms = System.Windows.Forms;
 
 
@@ -14,7 +15,6 @@ namespace tempCPU
 
         public TrayManager()
         {
-            // Пустой конструктор — всё инициализируем позже
         }
 
         public void SetHotKeyManager(HotKeyManager manager)
@@ -27,27 +27,40 @@ namespace tempCPU
             if (_hotKeyManager == null)
                 throw new InvalidOperationException("HotKeyManager не установлен");
 
+
+            _showTempMenuItem = new Forms.ToolStripMenuItem(GetShowTempText());
+            _showTempMenuItem.Click += (_, __) => ShowCpuAndGpuTemperature();
+
+            var exitItem = new Forms.ToolStripMenuItem("Выход");
+            exitItem.Click += (_, __) => System.Windows.Application.Current.Shutdown();
+
+            var contextMenu = new Forms.ContextMenuStrip();
+            contextMenu.Items.Add(_showTempMenuItem);
+            contextMenu.Items.Add(new Forms.ToolStripSeparator());
+            contextMenu.Items.Add(exitItem);
+
             _trayIcon = new Forms.NotifyIcon
             {
                 Icon = Utils.LoadAppIconSafe(),
                 Visible = true,
-                Text = "CPU Temp"
+                Text = "CPU Temp",
+                ContextMenuStrip = contextMenu
             };
 
-            _trayIcon.MouseClick += (s, e) =>
-            {
-                if (e.Button == Forms.MouseButtons.Left)
-                {
-                    var window = new CustomTrayMenuWindow();
-                    window.ShowNearTray();
-                }
-            };
+            _trayIcon.MouseClick += TrayIcon_MouseClick;
+        }
+
+        private string GetShowTempText()
+        {
+            if (_hotKeyManager != null)
+                return $"Показать температуру CPU/GPU ({_hotKeyManager.GetHotKeyName()})";
+            return "Показать температуру CPU/GPU";
         }
 
         public void UpdateShowTemperatureItemText()
         {
             if (_hotKeyManager != null && _showTempMenuItem != null)
-                _showTempMenuItem.Text = $"Показать температуру CPU/GPU ({_hotKeyManager.GetHotKeyName()})";
+                _showTempMenuItem.Text = GetShowTempText();
         }
 
         public void ShowCpuAndGpuTemperature()
@@ -61,11 +74,7 @@ namespace tempCPU
             string message = $"CPU: {cpuTemp:F1} °C | GPU: {gpuTemp:F1} °C";
             Logger.Info($"Температуры — {message}");
 
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
-            {
-                var window = new NotificationWindow(message);
-                window.Show();
-            });
+            ShowNotification(message);
         }
 
         public void OnHotKeyChanged()
@@ -73,16 +82,7 @@ namespace tempCPU
             UpdateShowTemperatureItemText();
         }
 
-        public void Dispose()
-        {
-            if (_trayIcon != null)
-            {
-                _trayIcon.Visible = false;
-                _trayIcon.Dispose();
-            }
-        }
-
-        private void ShowCustomNotification(string message)
+        private void ShowNotification(string message)
         {
             System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
@@ -93,13 +93,26 @@ namespace tempCPU
 
         private void TrayIcon_MouseClick(object? sender, Forms.MouseEventArgs e)
         {
-            if (e.Button == Forms.MouseButtons.Right)
+            if (e.Button == Forms.MouseButtons.Left)
             {
+
                 System.Windows.Application.Current.Dispatcher.Invoke(() =>
                 {
-                    var menuWindow = new CustomTrayMenuWindow();
-                    menuWindow.Show();
+                    var window = new CustomTrayMenuWindow();
+                    window.ShowNearCursor();
                 });
+            }
+            else if (e.Button == Forms.MouseButtons.Right)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_trayIcon != null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
             }
         }
     }

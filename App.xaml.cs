@@ -21,6 +21,8 @@ namespace tempCPU
         {
             Logger.Info("=== Запуск приложения ===");
 
+            
+
             _mutex = new Mutex(true, MutexName, out bool isNewInstance);
             if (!isNewInstance)
             {
@@ -44,11 +46,15 @@ namespace tempCPU
                 Utils.RelaunchAsAdmin();
                 Logger.Info("Перезапуск как админ завершён — выходим из текущего процесса");
                 Shutdown();
+                Environment.Exit(0);
                 return;
             }
 
             Logger.Info("ШАГ 3 — проверка админа");
             base.OnStartup(e);
+
+            if (!AutostartManager.IsAutostartEnabled())
+                AutostartManager.EnableAutostart();
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             try
@@ -90,8 +96,6 @@ namespace tempCPU
 
         protected override void OnExit(ExitEventArgs e)
         {Logger.Info("=== Завершение приложения ===");
-            HotKeyManager.Dispose();
-            TrayManager.Dispose();
 
             TrayManager?.Dispose();
             _hotKeyManager?.Dispose(); 

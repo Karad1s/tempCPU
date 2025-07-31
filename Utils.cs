@@ -21,8 +21,23 @@ namespace tempCPU
         public static void RelaunchAsAdmin()
         {
             string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
-            Process.Start(new ProcessStartInfo(exePath) { Verb = "runas" });
+            var psi = new ProcessStartInfo(exePath)
+            {
+                Verb = "runas",
+                UseShellExecute = true
+            };
+
+            try
+            {
+                Process.Start(psi);
+                Environment.Exit(0); // <-- Закрываем текущий процесс
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show("Не удалось перезапустить с правами администратора:\n" + ex.Message);
+            }
         }
+
 
         public static void AddToStartup()
         {
@@ -85,21 +100,25 @@ namespace tempCPU
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
-    {
-        public int left, top, right, bottom;
-    }
-
+    public struct RECT
+{
+    public int left;
+    public int top;
+    public int right;
+    public int bottom;
+}
     public static Rect GetTaskbarPosition()
-    {
-        APPBARDATA data = new APPBARDATA();
-        data.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+{
+    APPBARDATA data = new APPBARDATA();
+    data.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
 
-        SHAppBarMessage(ABM_GETTASKBARPOS, ref data);
+    IntPtr result = SHAppBarMessage(ABM_GETTASKBARPOS, ref data);
+    if (result == IntPtr.Zero)
+        return Rect.Empty; // <-- безопасный выход
 
-        var rect = data.rc;
-        return new Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
-    }
+    var rect = data.rc;
+    return new Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+}
 
     public static string GetTaskbarEdge()
     {

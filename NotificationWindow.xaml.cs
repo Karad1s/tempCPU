@@ -7,33 +7,66 @@ namespace tempCPU
 {
     public partial class NotificationWindow : Window
     {
+        private DispatcherTimer _autoCloseTimer;
+        private bool _isClosing;
+
         public NotificationWindow(string message)
         {
             InitializeComponent();
             NotificationText.Text = message;
-        }
 
-        private void Window_Loaded(object sender, RoutedEventArgs e)
-        {
-            var workArea = SystemParameters.WorkArea;
-            Left = workArea.Right - Width - 20;
-            Top = workArea.Bottom - Height - 20;
-
-            var fadeIn = (Storyboard)FindResource("FadeInStoryboard");
-            fadeIn.Begin(this);
-
-            DispatcherTimer timer = new DispatcherTimer
+            _autoCloseTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromSeconds(3)
             };
-            timer.Tick += (_, __) =>
+            _autoCloseTimer.Tick += AutoCloseTimer_Tick;
+
+            Loaded += Window_Loaded;
+        }
+
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+
+        {
+            PositionWindow();
+            PlayFadeIn();
+            _autoCloseTimer.Start();
+        }
+
+        private void PositionWindow()
+        {
+            var workArea = SystemParameters.WorkArea;
+            Left = workArea.Right - Width - 40;
+            Top = workArea.Bottom - Height - 40;
+        }
+
+        private void PlayFadeIn()
+        {
+            if (FindResource("FadeInStoryboard") is Storyboard fadeIn)
+                fadeIn.Begin(this);
+        }
+
+        private void AutoCloseTimer_Tick(object? sender, EventArgs e)
+        {
+            _autoCloseTimer.Stop();
+            BeginFadeOut();
+        }
+
+        private void BeginFadeOut()
+        {
+            if (_isClosing)
+                return;
+
+            _isClosing = true;
+
+            if (FindResource("FadeOutStoryboard") is Storyboard fadeOut)
             {
-                timer.Stop();
-                var fadeOut = (Storyboard)FindResource("FadeOutStoryboard");
                 fadeOut.Completed += (_, __) => Close();
                 fadeOut.Begin(this);
-            };
-            timer.Start();
+            }
+            else
+            {
+                Close(); // fallback
+            }
         }
     }
 }
