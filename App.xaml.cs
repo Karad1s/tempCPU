@@ -108,7 +108,7 @@ namespace tempCPU
             {
                 Logger.Info("=== Проверка обновлений ===");
 
-                string apiUrl = "https://api.github.com/Karad1s/tempCPU/releases/latest";
+                string apiUrl = "https://api.github.com/repos/Karad1s/tempCPU/releases/latest";
 
                 using var client = new HttpClient();
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("tempCPU-Updater");              
