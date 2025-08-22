@@ -1,5 +1,5 @@
 using System.Windows;
-using wpf = System.Windows;
+using Wpf = System.Windows;
 
 namespace tempCPU
 {
@@ -11,26 +11,26 @@ namespace tempCPU
 
             Loaded += (_, __) =>
             {
-                var hotKeyName = ((App)wpf.Application.Current).HotKeyManager.GetHotKeyName();
+                var hotKeyName = ((App)Wpf.Application.Current).HotKeyManager.GetHotKeyName();
                 HotKeyLabel.Text = $"({hotKeyName})";
             };
         }
 
         private void ShowTemp_Click(object sender, RoutedEventArgs e)
         {
-            ((App)wpf.Application.Current).TrayManager.ShowCpuAndGpuTemperature();
+            ((App)Wpf.Application.Current).TrayManager.ShowCpuAndGpuTemperature();
             Close();
         }
 
         private void ConfigHotKey_Click(object sender, RoutedEventArgs e)
         {
-            ((App)wpf.Application.Current).HotKeyManager.OpenHotKeyConfig();
+            ((App)Wpf.Application.Current).HotKeyManager.OpenHotKeyConfig();
             Close();
         }
 
         private void Exit_Click(object sender, RoutedEventArgs e)
         {
-            wpf.Application.Current.Shutdown();
+            Wpf.Application.Current.Shutdown();
         }
 
         private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
