@@ -94,12 +94,17 @@ namespace tempCPU
             }
         }
 
+        public void AutoUpdate()
+        {
+            
+        }
         protected override void OnExit(ExitEventArgs e)
-        {Logger.Info("=== Завершение приложения ===");
+        {
+            Logger.Info("=== Завершение приложения ===");
 
             TrayManager?.Dispose();
-            _hotKeyManager?.Dispose(); 
-            
+            _hotKeyManager?.Dispose();
+
             _mutex?.ReleaseMutex();
             base.OnExit(e);
         }
