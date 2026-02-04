@@ -44,11 +44,14 @@ namespace tempCPU
             try
             {
                 RegistryKey rk = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", false);
-                string value = rk?.GetValue(AppName) as string;
-                return !string.IsNullOrEmpty(value);
+                string? value = rk?.GetValue(AppName) as string;
+                
+                // Улучшение: Используем string.IsNullOrWhiteSpace для лучшей проверки
+                return !string.IsNullOrWhiteSpace(value); 
             }
-            catch
+            catch (Exception ex) // Заменяем пустой catch на catch с логированием
             {
+                Logger.Error("Не удалось проверить статус автозапуска", ex);
                 return false;
             }
         }

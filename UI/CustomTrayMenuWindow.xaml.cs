@@ -4,27 +4,32 @@ using Wpf = System.Windows;
 namespace tempCPU
 {
     public partial class CustomTrayMenuWindow : Window
-    {
-        public CustomTrayMenuWindow()
+    {   
+        private readonly Action _showTempAction;
+        private readonly Action _configHotKeyAction;
+        public CustomTrayMenuWindow(Action showTempAction, Action configHotKeyAction, string hotKeyName)
         {
             InitializeComponent();
+            
+            _showTempAction = showTempAction;
+            _configHotKeyAction = configHotKeyAction;
 
+            // Установка текста в HotKeyLabel
             Loaded += (_, __) =>
             {
-                var hotKeyName = ((App)Wpf.Application.Current).HotKeyManager.GetHotKeyName();
                 HotKeyLabel.Text = $"({hotKeyName})";
             };
         }
 
         private void ShowTemp_Click(object sender, RoutedEventArgs e)
         {
-            ((App)Wpf.Application.Current).TrayManager.ShowCpuAndGpuTemperature();
+            _showTempAction(); 
             Close();
         }
 
         private void ConfigHotKey_Click(object sender, RoutedEventArgs e)
         {
-            ((App)Wpf.Application.Current).HotKeyManager.OpenHotKeyConfig();
+            _configHotKeyAction();
             Close();
         }
 

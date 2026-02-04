@@ -8,6 +8,7 @@ using System.Reflection;
 using System.IO;
 using System.IO.Compression;
 using wpfApp = System.Windows.Application;
+using System.Threading.Tasks;
 
 namespace tempCPU
 {
@@ -23,12 +24,11 @@ namespace tempCPU
         public TrayManager TrayManager { get; private set; } = null!;
         private TemperatureMonitor _temperatureMonitor = null!;
 
-        protected override void OnStartup(StartupEventArgs e)
+        protected override async void OnStartup(StartupEventArgs e)
         {
             Logger.Info("=== Запуск приложения ===");
-            Logger.Info("=== Проверка обновлений ===");
             
-            AutoUpdate();
+            await AutoUpdateAsync();
             Logger.Info("=== Проверка обновлений завершена ===");
 
             _mutex = new Mutex(true, MutexName, out bool isNewInstance);
@@ -70,9 +70,13 @@ namespace tempCPU
                 Logger.Info("ШАГ 4 — инициализация компонентов");
 
                 _hotKeyManager = new HotKeyManager();
+                _hotKeyManager.Initialize();
                 TrayManager = new TrayManager();
-                _hotKeyManager.HotKeyPressed += () => TrayManager.ShowCpuAndGpuTemperature();
+                TrayManager.SetHotKeyManager(_hotKeyManager);
+                TrayManager.Initialize();
 
+                _hotKeyManager.HotKeyPressed += TrayManager.ShowCpuAndGpuTemperature;
+                _hotKeyManager.HotKeyChanged += HotKeyManager_HotKeyChanged;
 
                 TrayManager.SetHotKeyManager(_hotKeyManager);
 
@@ -80,9 +84,11 @@ namespace tempCPU
                 Logger.Info("Вызван UpdateShowTemperatureItemText из HotKey");
 
 
-                _temperatureMonitor = new TemperatureMonitor(TrayManager);
-                TrayManager.Initialize();
-                HotKeyManager.Initialize();
+                _temperatureMonitor = new TemperatureMonitor(
+                    TrayManager, 
+                    _hotKeyManager.GetCpuTemperature,
+                    _hotKeyManager.GetGpuTemperature 
+                ); 
                 _temperatureMonitor.Start();
 
                 Utils.AddToStartup();
@@ -102,77 +108,92 @@ namespace tempCPU
             }
         }
 
-        public void AutoUpdate()
+        public async Task AutoUpdateAsync()
+{
+    try
+    {
+        Logger.Info("=== Проверка обновлений ===");
+
+        string apiUrl = "https://api.github.com/repos/Karad1s/tempCPU/releases/latest";
+
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("tempCPU-Updater");
+
+        string json = await client.GetStringAsync(apiUrl);
+        Logger.Info($"GitHub ответ: {json.Substring(0, Math.Min(200, json.Length))}");
+        using var doc = JsonDocument.Parse(json);
+
+        string latestVersion = doc.RootElement.GetProperty("tag_name").GetString() ?? "0.0.0";
+        string downloadUrl = doc.RootElement
+            .GetProperty("assets")[0]
+            .GetProperty("browser_download_url").GetString() ?? "";
+
+        // Текущая версия из атрибута
+        string? currentVersionStr = Assembly
+            .GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion ?? "0.0.0";
+
+        Version current = new Version(currentVersionStr.Split('-')[0]); // обрежем суффиксы
+        Version latest = new Version(latestVersion.TrimStart('v'));
+
+        if (latest > current)
         {
-            try
+            Logger.Info($"Доступна новая версия: {latest}, текущая: {current}");
+            string zipPath = Path.Combine(Path.GetTempPath(), "update.zip");
+
+            // Скачиваем архив
+            var data = await client.GetByteArrayAsync(downloadUrl);
+            await File.WriteAllBytesAsync(zipPath, data);
+
+            string extractPath = Path.Combine(Path.GetTempPath(), "update_temp");
+            if (Directory.Exists(extractPath))
+                Directory.Delete(extractPath, true);
+            Directory.CreateDirectory(extractPath);
+
+            // Распаковываем
+            ZipFile.ExtractToDirectory(zipPath, extractPath);
+
+            string appPath = AppDomain.CurrentDomain.BaseDirectory;
+
+            // ⚠️ Чтобы exe не блокировался — создаём bat файл, который заменит exe после выхода
+            string updaterBat = Path.Combine(Path.GetTempPath(), "update.bat");
+            string exePath = Path.Combine(appPath, "tempCPU.exe");
+            string newExePath = Path.Combine(extractPath, "tempCPU.exe");
+
+            File.WriteAllText(updaterBat, $@"
+@echo off
+ping 127.0.0.1 -n 3 > nul
+xcopy /y /e ""{extractPath}\*"" ""{appPath}""
+start """" ""{exePath}""
+del ""%~f0""
+");
+
+            Logger.Info("Обновление установлено, перезапуск приложения...");
+
+            Process.Start(new ProcessStartInfo
             {
-                Logger.Info("=== Проверка обновлений ===");
+                FileName = updaterBat,
+                UseShellExecute = true,
+                CreateNoWindow = true
+            });
 
-                string apiUrl = "https://api.github.com/repos/Karad1s/tempCPU/releases/latest";
-
-                using var client = new HttpClient();
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("tempCPU-Updater");              
-
-                string json = client.GetStringAsync(apiUrl).Result;
-                Logger.Info($"GitHub ответ: {json.Substring(0, Math.Min(200, json.Length))}");
-                using var doc = JsonDocument.Parse(json);
-
-                string latestVersion = doc.RootElement.GetProperty("tag_name").GetString() ?? "0.0.0";
-                string downloadUrl = doc.RootElement
-                    .GetProperty("assets")[0]
-                    .GetProperty("browser_download_url").GetString() ?? "";
-
-                Version current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0,0,0);
-                Version latest = new Version(latestVersion.TrimStart('v'));
-
-                if (latest > current)
-                {
-                    Logger.Info($"Доступна новая версия: {latest}, текущая: {current}");
-                    string zipPath = Path.Combine(Path.GetTempPath(), "update.zip");
-
-                    // Скачиваем архив
-                    var data = client.GetByteArrayAsync(downloadUrl).Result;
-                    File.WriteAllBytes(zipPath, data);
-
-                    string extractPath = Path.Combine(Path.GetTempPath(), "update_temp");
-                    if (Directory.Exists(extractPath))
-                        Directory.Delete(extractPath, true);
-                    Directory.CreateDirectory(extractPath);
-
-                    // Распаковываем
-                    ZipFile.ExtractToDirectory(zipPath, extractPath);
-
-                    // Копируем поверх текущих файлов
-                    string appPath = AppDomain.CurrentDomain.BaseDirectory;
-                    foreach (var file in Directory.GetFiles(extractPath, "*", SearchOption.AllDirectories))
-                    {
-                        string relative = Path.GetRelativePath(extractPath, file);
-                        string dest = Path.Combine(appPath, relative);
-                        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                        File.Copy(file, dest, true);
-                    }
-
-                    Logger.Info("Обновление установлено, перезапуск приложения...");
-
-                    // Перезапуск
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = Path.Combine(appPath, "tempCPU.exe"),
-                        UseShellExecute = true
-                    });
-
-                    Environment.Exit(0);
-                }
-                else
-                {
-                    Logger.Info("Обновлений не найдено");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error("Ошибка при автообновлении", ex);
-            }
+            Environment.Exit(0);
         }
+        else
+        {
+            Logger.Info("Обновлений не найдено");
+        }
+    }
+    catch (Exception ex)
+    {
+        Logger.Error("Ошибка при автообновлении", ex);
+    }
+}
+
+
+        
+
         protected override void OnExit(ExitEventArgs e)
         {
             Logger.Info("=== Завершение приложения ===");

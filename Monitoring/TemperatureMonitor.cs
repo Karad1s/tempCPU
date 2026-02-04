@@ -9,11 +9,15 @@ namespace tempCPU
         private readonly TrayManager _trayManager;
 
         private readonly System.Timers.Timer _timer;
-
+        
+        private readonly Func<float> _getCpuTemp;
+        private readonly Func<float> _getGpuTemp; 
     
-            public TemperatureMonitor(TrayManager trayManager)
+            public TemperatureMonitor(TrayManager trayManager, Func<float> getCpuTemp, Func<float> getGpuTemp)
         {
             _trayManager = trayManager;
+            _getCpuTemp = getCpuTemp;
+            _getGpuTemp = getGpuTemp;
 
             _timer = new System.Timers.Timer(5000); // 5 секунд
             _timer.Elapsed += (_, __) => CheckOverheat();
@@ -26,8 +30,8 @@ namespace tempCPU
         {
             try
             {
-                float cpuTemp = ((App)wpfApp.Current).HotKeyManager.GetCpuTemperature();
-                float gpuTemp = ((App)wpfApp.Current).HotKeyManager.GetGpuTemperature();
+                float cpuTemp = _getCpuTemp();
+                float gpuTemp = _getGpuTemp();
 
                 bool show = false;
 
