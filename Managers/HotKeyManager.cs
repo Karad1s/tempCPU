@@ -126,15 +126,21 @@ namespace tempCPU
                 if (hw.HardwareType == HardwareType.Cpu)
                 {
                     _cpuSensor = hw.Sensors
-                        .FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
-                                             s.Name.ToLower().Contains("package")); // Можно заменить на "core" или "cpu"
+                .FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
+                                     s.Name.ToLower().Contains("package") || s.Name.ToLower().Contains("cpu"));
                 }
+                if (_cpuSensor == null)
+            {
+                 _cpuSensor = hw.Sensors
+                    .FirstOrDefault(s => s.SensorType == SensorType.Temperature);
+            }
 
                 if (hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuAmd)
                 {
+                    //Ищем главный сенсор температуры GPU
                     _gpuSensor = hw.Sensors
                         .FirstOrDefault(s => s.SensorType == SensorType.Temperature &&
-                                             s.Name.ToLower().Contains("core")); // Или "gpu"
+                                            s.Name.ToLower().Contains("gpu"));
                 }
             }
 

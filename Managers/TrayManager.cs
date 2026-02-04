@@ -11,9 +11,9 @@ namespace tempCPU
     /// </summary>
     public class TrayManager : IDisposable
     {
-        private HotKeyManager? _hotKeyManager; // Ссылка на менеджер горячих клавиш. Может быть null, если не установлен.
-        private Forms.NotifyIcon _trayIcon = null!; // Собственная иконка в трее. Не может быть null после инициализации.
-        private Forms.ToolStripMenuItem _showTempMenuItem = null!; // Элемент контекстного меню для отображения температуры.
+        private HotKeyManager? _hotKeyManager; // Ссылка на менеджер горячих клавиш. null, если не установлен.
+        private NotifyIcon _trayIcon = null!; // Собственная иконка в трее.
+        private ToolStripMenuItem _showTempMenuItem = null!; // Элемент контекстного меню для отображения температуры.
 
         /// <summary>
         /// Конструктор класса.
@@ -38,9 +38,13 @@ namespace tempCPU
         {
             // Проверяем, установлен ли менеджер горячих клавиш. Если нет, выбрасываем исключение.
             if (_hotKeyManager == null)
-            {
-                throw new InvalidOperationException("HotKeyManager не установлен");
-            }
+                throw new InvalidOperationException("HotKeyManager не установлен.");
+
+            _trayIcon.ContextMenuStrip = new ContextMenuStrip();
+
+            var exitMenuItem = new Forms.ToolStripMenuItem("Выход");
+            exitMenuItem.Click += (s, e) => System.Windows.Application.Current.Shutdown();
+            _trayIcon.ContextMenuStrip.Items.Add(exitMenuItem);
 
             // Создаем новый элемент контекстного меню для показа температуры.
             _showTempMenuItem = new Forms.ToolStripMenuItem(GetShowTempText());
@@ -148,17 +152,13 @@ namespace tempCPU
         /// <param name="e">Событие клика.</param>
         private void TrayIcon_MouseClick(object? sender, Forms.MouseEventArgs e)
         {
-            if (e.Button == Forms.MouseButtons.Left) // Если нажата левая кнопка мыши...
+            if (e.Button == Forms.MouseButtons.Left)
             {
                 System.Windows.Application.Current.Dispatcher.Invoke(() =>
                 {
-                    var window = new CustomTrayMenuWindow(); // Создаем окно контекстного меню для трея.
-                    window.ShowNearCursor(); // Отображаем окно рядом с курсором мыши.
+                    var window = new CustomTrayMenuWindow();
+                    window.ShowNearCursor();
                 });
-            }
-            else if (e.Button == Forms.MouseButtons.Right)
-            {
-                // В данный момент обработка правой кнопки мыши отсутствует.
             }
         }
 

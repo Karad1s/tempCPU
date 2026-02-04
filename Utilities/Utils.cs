@@ -39,13 +39,6 @@ namespace tempCPU
         }
 
 
-        public static void AddToStartup()
-        {
-            string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
-            using var rk = Registry.CurrentUser.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run");
-            rk?.SetValue("CpuTempTrayWpf", exePath);
-        }
-
         public static void SaveHotKeyToRegistry(uint vk)
         {
             using var rk = Registry.CurrentUser.CreateSubKey(@"SOFTWARE\CpuTempTrayWpf");
